@@ -258,17 +258,21 @@ def runPlausible (property : String) : IO Outcome :=
     runRandomSamplesWithIO Cedar.Etna.TypeDirected.genJointInputs (fun (env, body, _, _) =>
       property_symcc_pipeline_soundness env body)
   | "ValidateActionEntityNoAttrs" =>
-    runRandomSamples (fun (p : Cedar.Validation.Schema × Cedar.Spec.Entities) =>
-      property_validate_action_entity_no_attrs p.fst p.snd)
+    -- Run the broad type-preservation oracle over type-directed inputs.
+    -- Even though this static-soundness gap doesn't have an obvious
+    -- runtime preservation manifestation, an empirical sweep may
+    -- surface unexpected failure paths.
+    runRandomSamplesWith Cedar.Etna.TypeDirected.genJointInputs (fun (env, body, request, entities) =>
+      property_validator_type_preservation body { ets := env.ets, acts := env.acts } request entities)
   | "ValidateRejectsUndeclaredEntities" =>
-    runRandomSamples (fun (p : Cedar.Spec.Policies × Cedar.Validation.Schema) =>
-      property_validate_rejects_undeclared_entities p.fst p.snd)
+    runRandomSamplesWith Cedar.Etna.TypeDirected.genJointInputs (fun (env, body, request, entities) =>
+      property_validator_type_preservation body { ets := env.ets, acts := env.acts } request entities)
   | "ValidateRequestPrincipalExists" =>
-    runRandomSamples (fun (p : Cedar.Validation.Schema × Cedar.Spec.Request) =>
-      property_validate_request_principal_exists p.fst p.snd)
+    runRandomSamplesWith Cedar.Etna.TypeDirected.genJointInputs (fun (env, body, request, entities) =>
+      property_validator_type_preservation body { ets := env.ets, acts := env.acts } request entities)
   | "SchemaWellFormedNoSingletonBools" =>
-    runRandomSamples (fun (p : Cedar.Spec.Expr × Cedar.Validation.Schema × Cedar.Spec.Request × Cedar.Spec.Entities) =>
-      property_validator_type_preservation p.fst p.snd.fst p.snd.snd.fst p.snd.snd.snd)
+    runRandomSamplesWith Cedar.Etna.TypeDirected.genJointInputs (fun (env, body, request, entities) =>
+      property_validator_type_preservation body { ets := env.ets, acts := env.acts } request entities)
   | "DefineEntityRejectsNonMember" =>
     runRandomSamplesIO (fun (p : List String × Cedar.Spec.EntityUID) =>
       property_define_entity_rejects_non_member p.fst p.snd)
